@@ -121,7 +121,7 @@ class _CallBreakTableState extends State<_CallBreakTable> {
                             'Return to the catalog to join a new room.',
                       )
                     else if (room != null && phase == 'lobby')
-                      LanRoomLobby(room: room, addresses: widget.addresses),
+                      LanRoomLobby(room: room, addresses: widget.addresses)
                   ],
                 ),
         );
@@ -194,14 +194,10 @@ class _CallBreakTableState extends State<_CallBreakTable> {
       round: round,
       cards: [
         for (final [int thrower, int card] in plays)
-          (
-            serial: card,
-            seat: thrower,
-            face: Semantics(
-              label: '${names[thrower]} played',
-              child: PlayingCard(card, compact: true),
-            ),
-          ),
+          (serial: card, seat: thrower, face: Semantics(
+            label: '${names[thrower]} played',
+            child: PlayingCard(card, compact: true),
+          )),
       ],
       center: bidding
           ? const Column(
@@ -223,33 +219,25 @@ class _CallBreakTableState extends State<_CallBreakTable> {
               child: Text(
                 showingLast && lastWinner != null
                     ? 'Last trick · ${names[lastWinner]} won'
-                    : plays.isEmpty
-                    ? 'Lead a card · ♠ Trump'
-                    : 'Current trick · ♠ Trump',
+                    : plays.isEmpty ? 'Lead a card · ♠ Trump' : 'Current trick · ♠ Trump',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFFFFD993),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: const TextStyle(color: Color(0xFFFFD993), fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
-      hand: hand.isEmpty
-          ? const SizedBox(height: 69)
-          : HandSpread(
-              cards: [
-                for (final card in hand)
-                  PlayingCard(
-                    card,
-                    key: ValueKey(card),
-                    compact: true,
-                    dimmed: playing && seat == turn && !legal.contains(card),
-                    onPressed: legal.contains(card)
-                        ? () => session.send('play', {'card': card})
-                        : null,
-                  ),
-              ],
+      hand: hand.isEmpty ? const SizedBox(height: 69) : HandSpread(
+        cards: [
+          for (final card in hand)
+            PlayingCard(
+              card,
+              key: ValueKey(card),
+              compact: true,
+              dimmed: playing && seat == turn && !legal.contains(card),
+              onPressed: legal.contains(card)
+                  ? () => session.send('play', {'card': card})
+                  : null,
             ),
+        ],
+      ),
     );
   }
 }
