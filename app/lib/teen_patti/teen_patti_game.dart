@@ -90,10 +90,12 @@ class TeenPattiGame {
   int get round => _round;
   int get pot => _pot;
   int get stake => _stake;
+  int get _turnLimit => playerCount * 2;
   bool get complete => _winners.isNotEmpty;
   bool get canDeal =>
       complete && _points.where((points) => points >= boot).length >= 2;
   bool get showdown => _showdown;
+  bool get turnLimitReached => _showdown && _turns == _turnLimit;
   List<int> get winners => List.unmodifiable(_winners);
   List<List<Object>> get logView => _log.toView();
 
@@ -153,7 +155,7 @@ class TeenPattiGame {
     }
     _turns++;
     final remaining = _active.where((active) => active).length;
-    if (remaining == 1 || _turns == playerCount * 2) {
+    if (remaining == 1 || _turns == _turnLimit) {
       _finish(show: remaining > 1);
     } else {
       _turn = _nextActive(seat);
@@ -239,6 +241,14 @@ class TeenPattiGame {
 
   void _finish({required bool show}) {
     _showdown = show;
+    if (turnLimitReached) {
+      _log.add(
+        _round,
+        _turn,
+        TableMove.result,
+        'Turn limit reached · Showdown',
+      );
+    }
     final active = [
       for (var offset = 0; offset < playerCount; offset++)
         if (_active[(_first + offset) % playerCount])

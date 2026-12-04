@@ -144,6 +144,14 @@ class MarriageGame {
   String noteFor(int seat) => _notes[seat];
   List<int> handFor(int seat) => List.unmodifiable(_hands[seat]);
 
+  int? requiredFinalGroupCard(int seat) =>
+      !_complete &&
+          seat == _turn &&
+          groupCount(seat) == groupsToWin - 1 &&
+          _hands[seat].contains(_pickedDiscard)
+      ? _pickedDiscard
+      : null;
+
   bool canTakeDiscard(int seat) {
     final card = topDiscard;
     if (_complete || seat != _turn || _hasDrawn || card == null) return false;
@@ -183,9 +191,11 @@ class MarriageGame {
   }
 
   bool layGroup(int seat, List<int> cards) {
+    final requiredCard = requiredFinalGroupCard(seat);
     if (_complete ||
         seat != _turn ||
         dubleeCount(seat) != 0 ||
+        (requiredCard != null && !cards.contains(requiredCard)) ||
         !cards.every(_hands[seat].contains) ||
         !isMarriageGroup(cards, maal: maalFor(seat))) {
       return false;
@@ -245,7 +255,7 @@ class MarriageGame {
       _hasDrawn &&
       (_pickedForDublee == null || dubleeCount(seat) == dubleesToWin) &&
       _hands[seat].contains(card) &&
-      (card != _pickedDiscard || _hands[seat].length == 1);
+      card != _pickedDiscard;
 
   bool discard(int seat, int card) {
     if (!canDiscard(seat, card)) return false;
@@ -326,9 +336,12 @@ class MarriageGame {
       return;
     }
     while (!_complete) {
-      final group = _findGroup(_hands[seat], maalFor(seat));
-      if (group == null) return;
-      layGroup(seat, group);
+      final group = _findGroup(
+        _hands[seat],
+        maalFor(seat),
+        requiredCard: requiredFinalGroupCard(seat),
+      );
+      if (group == null || !layGroup(seat, group)) return;
     }
   }
 

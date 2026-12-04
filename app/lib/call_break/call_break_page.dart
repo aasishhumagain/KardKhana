@@ -121,7 +121,7 @@ class _CallBreakTableState extends State<_CallBreakTable> {
                             'Return to the catalog to join a new room.',
                       )
                     else if (room != null && phase == 'lobby')
-                      LanRoomLobby(room: room, addresses: widget.addresses)
+                      LanRoomLobby(room: room, addresses: widget.addresses),
                   ],
                 ),
         );
@@ -138,40 +138,59 @@ class _CallBreakTableState extends State<_CallBreakTable> {
     String? notice,
   }) {
     final round = view['round'] as int;
-    final turn = view['turn'] as int;
-    final bidding = phase == 'bidding';
-    final playing = phase == 'playing';
-    final roundEnd = phase == 'roundEnd';
-    final matchEnd = phase == 'matchEnd';
-    final scores = players.map((player) => player['score'] as int).toList();
-    final bestScore = scores.reduce((a, b) => a > b ? a : b);
-    final winners = [
-      for (var index = 0; index < players.length; index++)
-        if (scores[index] == bestScore) players[index]['name'] as String,
-    ];
-    final hand = (view['hand'] as List).cast<int>();
-    final legal = (view['legal'] as List).cast<int>();
-    final trick = (view['trick'] as List).cast<List<dynamic>>();
     final lastTrick = (view['lastTrick'] as List).cast<List<dynamic>>();
     final lastWinner = view['lastWinner'] as int?;
     final names = [
       for (var index = 0; index < players.length; index++)
         index == seat ? 'You' : players[index]['name'] as String,
     ];
-    final status = switch (phase) {
-      'bidding' when turn == seat => 'Your bid',
-      'bidding' => '${players[turn]['name']} is bidding',
-      'playing' when turn == seat => 'Your turn to play',
-      'playing' => '${players[turn]['name']} is playing',
-      'roundEnd' => 'Round complete',
-      _ =>
-        winners.length == 1
-            ? '${winners.single} wins'
-            : 'Tie between ${winners.join(', ')}',
+    final progress = 'Round $round / ${CallBreakGame.roundsPerMatch}';
+    if (phase == 'roundEnd' || phase == 'matchEnd') {
+      final scores = players.map((player) => player['score'] as int).toList();
+      final bestScore = scores.reduce((a, b) => a > b ? a : b);
+      final winners = [
+        for (var index = 0; index < players.length; index++)
+          if (scores[index] == bestScore) index,
+      ];
+      final matchEnd = phase == 'matchEnd';
+      final winnerText = switch (winners) {
+        [final winner] when winner == seat => 'You win',
+        [final winner] => '${names[winner]} wins',
+        _ => 'Tie · ${winners.map((winner) => names[winner]).join(', ')}',
+      };
+      return _RoundScorecard(
+        title: matchEnd ? 'Match complete' : 'Round $round complete',
+        summary: matchEnd ? '$progress · $winnerText' : progress,
+        lastTrick: lastWinner == null
+            ? null
+            : 'Last trick · ${names[lastWinner]} won · '
+                  '${lastTrick.map((play) => cardLabel(play[1] as int)).join('  ')}',
+        localSeat: seat,
+        rows: [
+          for (var i = 0; i < players.length; i++)
+            [
+              names[i],
+              '${players[i]['bid'] ?? '–'}',
+              '${players[i]['tricks']}',
+              _points(players[i]['roundScore'] as int, signed: true),
+              _points(scores[i]),
+            ],
+        ],
+      );
+    }
+
+    final turn = view['turn'] as int;
+    final bidding = phase == 'bidding';
+    final hand = (view['hand'] as List).cast<int>();
+    final legal = (view['legal'] as List).cast<int>();
+    final trick = (view['trick'] as List).cast<List<dynamic>>();
+    final status = switch ((bidding, turn == seat)) {
+      (true, true) => 'Your bid',
+      (true, false) => '${players[turn]['name']} is bidding',
+      (false, true) => 'Your turn to play',
+      (false, false) => '${players[turn]['name']} is playing',
     };
 
-    final progress = 'Round $round / ${CallBreakGame.roundsPerMatch}';
-    final completed = roundEnd || matchEnd;
     final showingLast = trick.isEmpty && lastTrick.isNotEmpty;
     final plays = showingLast ? lastTrick : trick;
     return TableScene(
@@ -179,25 +198,27 @@ class _CallBreakTableState extends State<_CallBreakTable> {
         for (var i = 0; i < players.length; i++)
           (
             name: names[i],
-            detail: completed
-                ? 'Round ${_points(players[i]['roundScore'] as int)} · Total ${_points(players[i]['score'] as int)}'
-                : players[i]['bid'] == null
+            detail: players[i]['bid'] == null
                 ? 'Waiting to bid'
                 : 'Bid ${players[i]['bid']} · Won ${players[i]['tricks']}',
           ),
       ],
       localSeat: seat,
-      activeSeat: completed ? null : turn,
+      activeSeat: turn,
       status: status,
       progress: progress,
       notice: notice,
       round: round,
       cards: [
         for (final [int thrower, int card] in plays)
-          (serial: card, seat: thrower, face: Semantics(
-            label: '${names[thrower]} played',
-            child: PlayingCard(card, compact: true),
-          )),
+          (
+            serial: card,
+            seat: thrower,
+            face: Semantics(
+              label: '${names[thrower]} played',
+              child: PlayingCard(card, compact: true),
+            ),
+          ),
       ],
       center: bidding
           ? const Column(
@@ -219,30 +240,156 @@ class _CallBreakTableState extends State<_CallBreakTable> {
               child: Text(
                 showingLast && lastWinner != null
                     ? 'Last trick · ${names[lastWinner]} won'
-                    : plays.isEmpty ? 'Lead a card · ♠ Trump' : 'Current trick · ♠ Trump',
+                    : plays.isEmpty
+                    ? 'Lead a card · ♠ Trump'
+                    : 'Current trick · ♠ Trump',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFFFD993), fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  color: Color(0xFFFFD993),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-      hand: hand.isEmpty ? const SizedBox(height: 69) : HandSpread(
-        cards: [
-          for (final card in hand)
-            PlayingCard(
-              card,
-              key: ValueKey(card),
-              compact: true,
-              dimmed: playing && seat == turn && !legal.contains(card),
-              onPressed: legal.contains(card)
-                  ? () => session.send('play', {'card': card})
-                  : null,
+      hand: hand.isEmpty
+          ? const SizedBox(height: 69)
+          : HandSpread(
+              cards: [
+                for (final card in hand)
+                  PlayingCard(
+                    card,
+                    key: ValueKey(card),
+                    compact: true,
+                    dimmed: !bidding && seat == turn && !legal.contains(card),
+                    onPressed: legal.contains(card)
+                        ? () => session.send('play', {'card': card})
+                        : null,
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }
 
-String _points(int tenths) => (tenths / 10).toStringAsFixed(1);
+String _points(int tenths, {bool signed = false}) =>
+    '${signed && tenths > 0 ? '+' : ''}${(tenths / 10).toStringAsFixed(1)}';
+
+class _RoundScorecard extends StatelessWidget {
+  const _RoundScorecard({
+    required this.title,
+    required this.summary,
+    required this.lastTrick,
+    required this.localSeat,
+    required this.rows,
+  });
+
+  final String title;
+  final String summary;
+  final String? lastTrick;
+  final int localSeat;
+  final List<List<String>> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    const headings = ['Player', 'Bid', 'Tricks', 'Round points', 'Total'];
+
+    Widget cell(String value, int column, {bool heading = false}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Text(
+        value,
+        textAlign: column == 0 ? TextAlign.start : TextAlign.end,
+        style: heading
+            ? labelStyle
+            : theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: column == 0 || column == 4
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),
+      ),
+    );
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: tablePadding,
+        child: SizedBox(
+          width: 500,
+          child: CardTray(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(summary, textAlign: TextAlign.center, style: labelStyle),
+                const SizedBox(height: 4),
+                Table(
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  columnWidths: const {
+                    0: FlexColumnWidth(2.1),
+                    1: FlexColumnWidth(.65),
+                    3: FlexColumnWidth(1.4),
+                  },
+                  border: TableBorder(
+                    horizontalInside: BorderSide(color: colors.outlineVariant),
+                  ),
+                  children: [
+                    TableRow(
+                      children: [
+                        for (var column = 0; column < headings.length; column++)
+                          Semantics(
+                            header: true,
+                            child: cell(
+                              headings[column],
+                              column,
+                              heading: true,
+                            ),
+                          ),
+                      ],
+                    ),
+                    for (var row = 0; row < rows.length; row++)
+                      TableRow(
+                        decoration: row == localSeat
+                            ? BoxDecoration(color: colors.surfaceContainer)
+                            : null,
+                        children: [
+                          for (
+                            var column = 0;
+                            column < headings.length;
+                            column++
+                          )
+                            cell(rows[row][column], column),
+                        ],
+                      ),
+                  ],
+                ),
+                if (lastTrick case final trick?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      trick,
+                      textAlign: TextAlign.center,
+                      style: labelStyle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Message extends StatelessWidget {
   const _Message({required this.text, this.isError = false});

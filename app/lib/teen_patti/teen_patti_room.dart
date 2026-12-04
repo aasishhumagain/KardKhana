@@ -73,6 +73,7 @@ Map<String, dynamic> teenPattiTableView(
   'pot': game?.pot ?? 0,
   'winners': game?.winners ?? const <int>[],
   'canDeal': game?.canDeal ?? false,
+  'turnLimitReached': game?.turnLimitReached ?? false,
   'log': game?.logView,
 };
 
@@ -99,6 +100,7 @@ bool _validView(Map<String, dynamic> view) {
       view['round'] is int &&
       view['pot'] is int &&
       view['canDeal'] is bool &&
+      (view['turnLimitReached'] == null || view['turnLimitReached'] is bool) &&
       view['callCost'] is int &&
       view['raiseCost'] is int &&
       view['winners'] is List &&

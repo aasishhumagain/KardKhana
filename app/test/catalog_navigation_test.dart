@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kardkhana/call_break/call_break_game.dart';
 import 'package:kardkhana/cards/playing_card.dart';
 import 'package:kardkhana/kardkhana_app.dart';
+import 'package:kardkhana/offline/offline_turn_pacing.dart';
 import 'package:kardkhana/ui/card_flights.dart';
+import 'package:kardkhana/ui/game_table_screen.dart';
 import 'package:kardkhana/ui/table_actions.dart';
 import 'package:kardkhana/ui/table_scene.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,6 +125,102 @@ void main() {
     }
 
     expect(find.text('Choose a game'), findsOneWidget);
+  });
+
+  testWidgets('Call Break shows round scores, final totals, and rematch', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(640, 320);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final appearance = ValueNotifier(ThemeMode.dark);
+    addTearDown(appearance.dispose);
+    await tester.pumpWidget(KardKhanaApp(appearance: appearance));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Call Break'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play offline'));
+    await tester.pumpAndSettle();
+
+    Map<String, dynamic> view() =>
+        tester.widget<GameTableScreen>(find.byType(GameTableScreen)).view;
+
+    for (var round = 1; round <= CallBreakGame.roundsPerMatch; round++) {
+      const turnsPerRound =
+          CallBreakGame.playerCount * (CallBreakGame.cardsPerHand + 1);
+      for (var turn = 0; turn < turnsPerRound; turn++) {
+        final snapshot = view();
+        if (snapshot['turn'] != snapshot['seat']) {
+          await tester.pump(offlineCpuTurnDelay);
+          continue;
+        }
+        if (snapshot['phase'] == 'bidding') {
+          await tester.tap(find.widgetWithText(FilledButton, '4'));
+        } else {
+          final legal = (snapshot['legal'] as List).cast<int>();
+          final card = tester.widget<PlayingCard>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is PlayingCard &&
+                  widget.key == ValueKey(legal.last) &&
+                  widget.onPressed != null,
+            ),
+          );
+          card.onPressed!();
+        }
+        await tester.pump();
+      }
+
+      final isFinal = round == CallBreakGame.roundsPerMatch;
+      expect(view()['phase'], isFinal ? 'matchEnd' : 'roundEnd');
+      expect(
+        find.text(isFinal ? 'Match complete' : 'Round $round complete'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Last trick ·'), findsOneWidget);
+      final scorecard = tester.widget<Table>(find.byType(Table));
+      final rows = scorecard.children;
+      expect(rows, hasLength(5));
+      expect(
+        find.descendant(of: find.byType(Table), matching: find.text('Bid')),
+        findsOneWidget,
+      );
+      expect(find.text('Tricks'), findsOneWidget);
+      expect(find.text('Round points'), findsOneWidget);
+      expect(find.text('Total'), findsOneWidget);
+      for (var seat = 0; seat < CallBreakGame.playerCount; seat++) {
+        final player = (view()['players'] as List)[seat] as Map;
+        final points = player['roundScore'] as int;
+        final total = player['score'] as int;
+        expect(
+          [
+            for (final cell in rows[seat + 1].children)
+              ((cell as Padding).child! as Text).data,
+          ],
+          [
+            seat == 0 ? 'You' : 'CPU $seat',
+            '${player['bid']}',
+            '${player['tricks']}',
+            '${points > 0 ? '+' : ''}${(points / 10).toStringAsFixed(1)}',
+            (total / 10).toStringAsFixed(1),
+          ],
+        );
+      }
+      await tester.tap(
+        find.widgetWithText(
+          FilledButton,
+          isFinal ? 'Rematch' : 'Deal next round',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Table), findsNothing);
+      expect(view()['round'], isFinal ? 1 : round + 1);
+    }
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Marriage shows a live game log and a shortcut Home', (

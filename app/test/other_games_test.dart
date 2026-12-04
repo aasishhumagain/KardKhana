@@ -107,7 +107,38 @@ void main() {
     expect(game.actionsFor(1), contains(TeenPattiAction.show));
     expect(game.act(1, TeenPattiAction.show), true);
     expect(game.showdown, true);
+    expect(game.turnLimitReached, false);
   });
+
+  test(
+    'Teen Patti names the automatic showdown and keeps folded cards private',
+    () {
+      final game = TeenPattiGame(3, random: Random(6));
+      for (var turn = 0; turn < 6; turn++) {
+        expect(game.complete, false);
+        expect(game.turnLimitReached, false);
+        final seat = game.turn;
+        if (turn == 0) expect(game.act(seat, TeenPattiAction.look), true);
+        expect(
+          game.act(
+            seat,
+            seat == 2 ? TeenPattiAction.pack : TeenPattiAction.call,
+          ),
+          true,
+        );
+      }
+      expect(game.turnLimitReached, true);
+      expect(game.visibleHand(0, viewer: null), hasLength(3));
+      expect(game.visibleHand(1, viewer: null), hasLength(3));
+      expect(game.visibleHand(2, viewer: null), isEmpty);
+      expect(
+        game.logView.map((entry) => entry.last),
+        contains('Turn limit reached · Showdown'),
+      );
+      expect(game.nextRound(), true);
+      expect(game.turnLimitReached, false);
+    },
+  );
 
   test('Marriage distinguishes pure runs, tunnellas, trials and wildcards', () {
     expect(isMarriageGroup([0, 1, 2]), true);
@@ -194,6 +225,82 @@ void main() {
     expect(game.dubleeCount(0), 0);
     expect(game.maalFor(0), isNull);
     expect(game.pointsFor(0), 25);
+  });
+
+  test(
+    'Marriage final group uses the picked discard or leaves a legal discard',
+    () {
+      const picked = 70;
+      final game = MarriageGame(
+        2,
+        random: _DealHand(_marriageWinningHand, stockTop: [74, picked]),
+      );
+      for (var index = 0; index < 18; index += marriageGroupSize) {
+        expect(
+          game.layGroup(0, _marriageWinningHand.sublist(index, index + 3)),
+          true,
+        );
+      }
+      expect(game.draw(0, fromDiscard: true), true);
+      expect(marriageSeatView(game, 0)['requiredFinalGroupCard'], picked);
+      expect(marriageSeatView(game, 1)['requiredFinalGroupCard'], isNull);
+      expect(game.layGroup(0, [19, 20, 21]), false);
+      expect(game.groupCount(0), 6);
+      expect(game.discard(0, picked), false);
+      expect(game.layGroup(0, [picked, 19, 20]), true);
+      expect(game.discard(0, 21), true);
+      expect(game.winner, 0);
+    },
+  );
+
+  test(
+    'Marriage can finish after using the picked discard in an earlier group',
+    () {
+      const picked = 70;
+      final game = MarriageGame(
+        2,
+        random: _DealHand(_marriageWinningHand, stockTop: [74, picked]),
+      );
+      for (var index = 0; index < 15; index += marriageGroupSize) {
+        expect(
+          game.layGroup(0, _marriageWinningHand.sublist(index, index + 3)),
+          true,
+        );
+      }
+      expect(game.draw(0, fromDiscard: true), true);
+      expect(game.layGroup(0, [16, 17, picked]), true);
+      expect(marriageSeatView(game, 0)['requiredFinalGroupCard'], isNull);
+      expect(game.layGroup(0, [18, 19, 20]), true);
+      expect(game.discard(0, 21), true);
+      expect(game.winner, 0);
+    },
+  );
+
+  test('Marriage scores two complete Marriages once each', () {
+    const groups = [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8],
+      [21, 22, 23],
+      [73, 126, 75],
+      [13, 14, 15],
+      [26, 27, 28],
+    ];
+    final game = MarriageGame(
+      2,
+      random: _DealHand(
+        groups.expand((group) => group).toList(),
+        stockTop: [74, 51],
+      ),
+    );
+    expect(game.draw(0, fromDiscard: false), true);
+    for (final group in groups) {
+      expect(game.layGroup(0, group), true);
+    }
+    expect(game.discard(0, game.handFor(0).single), true);
+    expect(game.maalPointsFor(0), 30);
+    expect(game.roundPointsFor(0), 40);
+    expect(game.roundPointsFor(1), -40);
   });
 
   test('Marriage CPU reveals Dublees and finishes by drawing stock', () {

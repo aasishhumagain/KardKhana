@@ -101,7 +101,7 @@ class _MarriagePageState extends State<MarriagePage> {
     'fromDiscard': fromDiscard,
   }, () => _game.draw(0, fromDiscard: fromDiscard));
 
-  void _layGroup(int? maal) {
+  void _layGroup(int? maal, int? requiredCard) {
     final cards = _selected.toList();
     if (!isMarriageGroup(cards, maal: maal)) {
       setState(() {
@@ -109,6 +109,12 @@ class _MarriagePageState extends State<MarriagePage> {
             ? 'That group needs three consecutive cards of one suit or three identical cards.'
             : 'Those cards do not form a legal run, tunnella, or trial.';
       });
+      return;
+    }
+    if (requiredCard != null && !cards.contains(requiredCard)) {
+      setState(
+        () => _message = 'Use the card you picked up in your final group.',
+      );
       return;
     }
     _submit('lay', {'cards': cards}, () => _game.layGroup(0, cards));
@@ -219,6 +225,7 @@ class _MarriagePageState extends State<MarriagePage> {
     final dublees = player['dublees'] as int? ?? 0;
     final groups = player['groups'] as int;
     final available = view['availableDublees'] as int?;
+    final requiredFinalGroupCard = view['requiredFinalGroupCard'] as int?;
     final picked = _selected.length == 1 ? _selected.single : null;
     final discardable = view['discardable'] as List;
 
@@ -241,7 +248,7 @@ class _MarriagePageState extends State<MarriagePage> {
             label: 'Lay group',
             icon: Icons.grid_view_rounded,
             onPressed: yourTurn && _selected.length == marriageGroupSize
-                ? () => _layGroup(maal)
+                ? () => _layGroup(maal, requiredFinalGroupCard)
                 : null,
           ),
           if (groups == 0 && available != null)

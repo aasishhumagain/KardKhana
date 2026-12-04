@@ -289,7 +289,12 @@ class _TeenPattiPageState extends State<TeenPattiPage> {
               ),
             ],
           ),
-          if (!complete && !packed && ownHand.isNotEmpty)
+          if (complete && view['turnLimitReached'] == true)
+            const Text(
+              'Turn limit reached · Showdown',
+              textAlign: TextAlign.center,
+            )
+          else if (!complete && !packed && ownHand.isNotEmpty)
             Text(
               'Your hand · ${rankTeenPattiHand(ownHand).kind.label}',
               textAlign: TextAlign.center,

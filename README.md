@@ -54,6 +54,7 @@ Follow the led suit if possible, otherwise play a spade if you have one. Among
 eligible cards, play one that would win the trick if you can. The trick winner
 leads next. A bid of 4 earns 4.0 for four tricks, 4.2 for six tricks, and −4.0
 for three tricks. The highest total wins and equal totals share the win.
+The round scorecard shows bids, tricks won, round points, and running totals.
 [Call Break rules reference](https://bhoos.games/blog/call-break-rules-how-to-play-callbreak/)
 
 The host validates turns and sends each player their own hand. The room stays
@@ -68,8 +69,9 @@ with 30 virtual points and pays a one-point boot per hand. Look to play seen,
 call with Chaal, raise the blind stake, or Pack. Seen actions cost twice the
 blind stake, which caps at eight. With two active players, a blind player
 can always request Show if they can pay the stake. A seen player can request
-Show when the opponent has also looked. The table automatically compares
-active hands after twice the starting table size in turns.
+Show when the opponent has also looked. For quicker hands, the table
+automatically compares active hands after twice the starting table size in
+turns. Chaal, Raise, and Pack count toward that limit.
 A-K-Q outranks A-2-3, then K-Q-J. Ties split the pot,
 with any remainder paid in order from the first seat of the hand.
 [Teen Patti rules reference](https://www.teenpatti.com/blog/teen-patti-rules/)
@@ -85,6 +87,9 @@ per player. Each player unlocks the hidden maal individually.
   trials. Ace sits between king and two when finding the maal neighbors.
   After seeing, a sequence player draws from stock when the top discard is
   wild. Seven declared groups finish the hand after any required discard.
+  A card taken from the discard pile stays in your hand or goes into a group
+  that turn. If it is still in your hand when you lay your final group, use
+  it in that group so you can discard a different card.
 - **Dublee route.** Before laying any three-card groups, collect seven pairs
   of identical ranks and suits and tap **Show 7 Dublees** to reveal the maal.
   Printed jokers and wildcard substitutions cannot make a pair. After the

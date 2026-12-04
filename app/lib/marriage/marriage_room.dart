@@ -117,6 +117,7 @@ Map<String, dynamic> marriageSeatView(MarriageGame? game, int seat) {
     'maal': game?.maalFor(seat),
     'availableDublees': game?.availableDublees(seat) ?? 0,
     'canTakeDiscard': game?.canTakeDiscard(seat) ?? false,
+    'requiredFinalGroupCard': game?.requiredFinalGroupCard(seat),
     'discardable': game == null
         ? const <int>[]
         : hand.where((card) => game.canDiscard(seat, card)).toList(),
@@ -130,6 +131,7 @@ bool _validView(Map<String, dynamic> view) {
   final discardable = view['discardable'];
   final maal = view['maal'];
   final availableDublees = view['availableDublees'];
+  final requiredFinalGroupCard = view['requiredFinalGroupCard'];
   bool validSeat(Object? seat) =>
       seat is int && seat >= 0 && seat < players.length;
   return (phase == 'lobby' ||
@@ -155,6 +157,9 @@ bool _validView(Map<String, dynamic> view) {
       hand is List &&
       hand.length <= MarriageGame.handSize + 1 &&
       hand.every(_validCard) &&
+      (requiredFinalGroupCard == null ||
+          (requiredFinalGroupCard is int &&
+              hand.contains(requiredFinalGroupCard))) &&
       discardable is List &&
       discardable.length <= hand.length &&
       discardable.every(hand.contains) &&
